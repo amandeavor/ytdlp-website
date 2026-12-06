@@ -1,0 +1,62 @@
+---
+import BrandIcon from './icons/BrandIcon.astro';
+import Icon from './icons/Icon.astro';
+
+const platforms = [
+  { name: 'youtube', label: 'YouTube', url: 'https://www.youtube.com' },
+  { name: 'instagram', label: 'Instagram', url: 'https://www.instagram.com' },
+  { name: 'tiktok', label: 'TikTok', url: 'https://www.tiktok.com' },
+  { name: 'x', label: 'X', url: 'https://x.com' },
+  { name: 'facebook', label: 'Facebook', url: 'https://www.facebook.com' },
+  { name: 'vimeo', label: 'Vimeo', url: 'https://vimeo.com' },
+] as const;
+---
+
+<div class="dl-wrap">
+  <form id="dl-form" class="dl-row" novalidate>
+    <div class="dl-field">
+      <span class="dl-icon" aria-hidden="true">
+        <Icon name="link" class="h-4 w-4" />
+      </span>
+      <label class="sr-only" for="dl-url">Video URL</label>
+      <input
+        id="dl-url"
+        class="dl-input"
+        type="url"
+        name="url"
+        inputmode="url"
+        autocomplete="url"
+        spellcheck="false"
+        placeholder="Paste video URL here…"
+        aria-describedby="dl-hint"
+      />
+    </div>
+    <button id="dl-submit" class="btn-red dl-submit" type="submit">
+      <span id="dl-submit-label">Download</span>
+      <Icon name="arrow-right" class="h-4 w-4" />
+    </button>
+  </form>
+
+  <p id="dl-hint" class="sr-only">
+    Paste a link to a video, then choose a quality and download it. Files are limited to 1080p and
+    250 MB.
+  </p>
+
+  <div class="dl-platforms">
+    {
+      platforms.map((platform) => (
+        <a
+          href={platform.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${platform.label} is supported`}
+        >
+          <BrandIcon name={platform.name} class="h-[18px] w-[18px]" />
+        </a>
+      ))
+    }
+    <span class="dl-count">+1000 more</span>
+  </div>
+
+  <div id="dl-status" class="dl-status" role="status" aria-live="polite"></div>
+</div>

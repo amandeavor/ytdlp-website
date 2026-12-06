@@ -1,0 +1,95 @@
+---
+import Base from '../layouts/Base.astro';
+import Hero from '../components/Hero.astro';
+import Icon from '../components/icons/Icon.astro';
+
+const values = [
+  {
+    icon: 'bolt',
+    title: 'Powerful',
+    body: 'Download videos from thousands of websites.',
+  },
+  {
+    icon: 'code',
+    title: 'Flexible',
+    body: 'Customize downloads with a rich set of options.',
+  },
+  {
+    icon: 'users',
+    title: 'Open Source',
+    body: 'Built and maintained by a passionate community.',
+  },
+  {
+    icon: 'heart',
+    title: 'Free Forever',
+    body: 'Always free, forever. No hidden fees.',
+  },
+] as const;
+---
+
+<Base
+  title="About — yt-dlp web"
+  description="yt-dlp is a feature-rich command-line program to download videos from YouTube and thousands of other sites. This site is a free, open-source web interface for it."
+>
+  <Hero
+    index="01"
+    total="03"
+    image="about-film-reel.jpg"
+    alt="Metal film reel with a strip of film curling in front of grey, red and black blocks of colour"
+    imagePosition="52% 50%"
+  >
+    <h1 slot="headline" class="display display-xl">About</h1>
+
+    <p slot="subline" class="serif hero-sub">
+      A powerful command-line<br />tool for <span class="serif-accent">downloading videos.</span>
+    </p>
+
+    <p class="lede">
+      yt-dlp is a feature-rich command-line program to download videos from YouTube and thousands of
+      other sites.
+    </p>
+  </Hero>
+
+  <section class="mission" aria-labelledby="mission-title">
+    <div class="mission-cell">
+      <div class="mission-label">
+        <p class="eyebrow">Our Mission</p>
+        <span class="counter-rule" aria-hidden="true"></span>
+      </div>
+      <h2 id="mission-title" class="display display-md mt-2">
+        Make video<br />downloading <span class="serif serif-accent">simple.</span>
+      </h2>
+      <p class="text-muted mt-1 max-w-[34ch] text-[0.9375rem] leading-relaxed">
+        yt-dlp aims to provide a simple, yet powerful tool for downloading videos from the web, with
+        a focus on flexibility, performance, and open-source development.
+      </p>
+    </div>
+
+    {
+      values.map((value) => (
+        <div class="mission-cell">
+          <Icon name={value.icon} class="mb-4 h-7 w-7" />
+          <h3 class="edge-cell-title">{value.title}</h3>
+          <p class="text-muted max-w-[22ch] text-sm leading-relaxed">{value.body}</p>
+        </div>
+      ))
+    }
+  </section>
+
+  <section class="legal" aria-label="Disclaimer">
+    <p class="eyebrow eyebrow-muted">Note</p>
+    <p class="lede max-w-[62ch]">
+      This site is an unofficial web interface and is not affiliated with the yt-dlp project. Only
+      download content you have the right to download.
+    </p>
+    <a
+      class="arrow-link mt-2"
+      href="https://github.com/yt-dlp/yt-dlp"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      Visit the yt-dlp project
+      <Icon name="arrow-up-right" class="h-4 w-4" />
+    </a>
+  </section>
+</Base>

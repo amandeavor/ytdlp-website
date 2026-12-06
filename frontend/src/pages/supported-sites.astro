@@ -1,0 +1,74 @@
+---
+import Base from '../layouts/Base.astro';
+import Hero from '../components/Hero.astro';
+import SiteCard from '../components/SiteCard.astro';
+import Icon from '../components/icons/Icon.astro';
+import { siteCategories, sites } from '../data/sites';
+---
+
+<Base
+  title="Supported Sites — yt-dlp web"
+  description="Download from a vast range of websites with a single tool: YouTube, TikTok, Vimeo, Facebook, Instagram, X, SoundCloud, Reddit and 1000+ more."
+>
+  <Hero
+    index="02"
+    total="05"
+    image="sites-globe.jpg"
+    alt="Dark wireframe globe floating over grey and red blocks of colour"
+    imagePosition="54% 46%"
+  >
+    <h1 slot="headline" class="display display-xl">Supported<br />Sites.</h1>
+
+    <p class="lede mt-1 text-lg">
+      Download from a vast range of websites, with a single tool.
+    </p>
+  </Hero>
+
+  <div class="filter-bar">
+    <label class="search-box" for="site-search">
+      <Icon name="search" class="h-4 w-4 shrink-0" />
+      <span class="sr-only">Search supported sites</span>
+      <input
+        id="site-search"
+        type="search"
+        placeholder="Search sites…"
+        autocomplete="off"
+        aria-describedby="site-count"
+      />
+    </label>
+
+    <div class="chips" role="group" aria-label="Filter sites by category">
+      {
+        siteCategories.map((category) => (
+          <button
+            type="button"
+            class="chip"
+            data-filter-category={category.id}
+            aria-pressed={category.id === 'all' ? 'true' : 'false'}
+          >
+            {category.label}
+          </button>
+        ))
+      }
+    </div>
+
+    <p id="site-count" class="filter-count" role="status" aria-live="polite">
+      {sites.length} sites
+    </p>
+  </div>
+
+  <div id="sites-grid" class="edge-grid">
+    {sites.map((site) => <SiteCard site={site} />)}
+  </div>
+
+  <div id="sites-empty" class="empty-state" hidden>
+    <p id="sites-empty-text" class="display display-md">No supported sites match.</p>
+    <p class="lede mx-auto mt-4">Try a different search term or category.</p>
+  </div>
+</Base>
+
+<script>
+  import { initSitesFilter } from '../scripts/sites-filter';
+
+  initSitesFilter();
+</script>

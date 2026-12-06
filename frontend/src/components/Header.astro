@@ -1,0 +1,45 @@
+---
+import LogoMark from './icons/LogoMark.astro';
+import Icon from './icons/Icon.astro';
+
+const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
+
+const links = [
+  { href: '/', label: 'Home' },
+  { href: '/supported-sites', label: 'Supported Sites' },
+  { href: '/faq', label: 'FAQ' },
+  { href: '/about', label: 'About' },
+];
+
+const isActive = (href: string): boolean => (href === '/' ? path === '/' : path === href);
+---
+
+<header class="site-header">
+  <a class="brand" href="/" aria-label="yt-dlp web, home">
+    <LogoMark class="h-[1.05rem] w-auto" />
+    <span>yt-dlp</span>
+  </a>
+
+  <nav class="header-nav" aria-label="Main">
+    {
+      links.map((link) => (
+        <a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined}>
+          {link.label}
+        </a>
+      ))
+    }
+  </nav>
+
+  <div class="header-right">
+    <span class="header-decor" aria-hidden="true"></span>
+    <a
+      class="header-gh"
+      href="https://github.com/amandeavor/yt-dlp-web"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="View the source on GitHub"
+    >
+      <Icon name="github" class="h-6 w-6" />
+    </a>
+  </div>
+</header>

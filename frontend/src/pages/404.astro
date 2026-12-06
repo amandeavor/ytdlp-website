@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/icons/Icon.astro';
+---
+
+<Base title="Page not found — yt-dlp web" description="The page you were looking for does not exist.">
+  <section class="legal min-h-[62vh] justify-center">
+    <p class="counter">
+      404<span class="counter-total">/ 404</span>
+      <span class="counter-rule" aria-hidden="true"></span>
+    </p>
+
+    <h1 class="display display-xl mt-6">404.</h1>
+
+    <p class="serif hero-sub">Page <span class="serif-accent">not found.</span></p>
+
+    <p class="lede mt-2">
+      The page you were looking for does not exist or has moved.
+    </p>
+
+    <a class="arrow-link mt-4" href="/">
+      Back to home
+      <Icon name="arrow-right" class="h-4 w-4" />
+    </a>
+  </section>
+</Base>

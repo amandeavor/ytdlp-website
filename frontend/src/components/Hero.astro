@@ -1,0 +1,49 @@
+---
+import SafeImage from './SafeImage.astro';
+
+interface Props {
+  index: string;
+  total: string;
+  image: string;
+  alt: string;
+  imagePosition?: string;
+  asideTall?: boolean;
+}
+
+const {
+  index,
+  total,
+  image,
+  alt,
+  imagePosition = '50% 45%',
+  asideTall = false,
+} = Astro.props;
+
+const hasAside = Astro.slots.has('aside');
+---
+
+<section class="hero">
+  <div class="hero-text">
+    <p class="counter">
+      {index}<span class="counter-total">/ {total}</span>
+      <span class="counter-rule" aria-hidden="true"></span>
+    </p>
+    <slot name="headline" />
+    <slot name="subline" />
+    <slot />
+  </div>
+
+  <div class="hero-media">
+    <SafeImage
+      name={image}
+      alt={alt}
+      loading="eager"
+      position={imagePosition}
+      class="h-full w-full"
+    />
+  </div>
+
+  <div class:list={['hero-aside', asideTall && 'hero-aside--tall']}>
+    {hasAside && <slot name="aside" />}
+  </div>
+</section>

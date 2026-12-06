@@ -1,0 +1,142 @@
+---
+import Base from '../layouts/Base.astro';
+import Hero from '../components/Hero.astro';
+import DownloadForm from '../components/DownloadForm.astro';
+import DownloadResult from '../components/DownloadResult.astro';
+import SafeImage from '../components/SafeImage.astro';
+import Icon from '../components/icons/Icon.astro';
+---
+
+<Base
+  title="yt-dlp web — Download Anything"
+  description="A fast, open-source video downloader for YouTube and 1000+ other sites. Paste a link, choose a quality, download the file."
+>
+  <Hero
+    index="01"
+    total="05"
+    image="hero-statue.jpg"
+    alt="Marble bust of a classical statue photographed in profile against red, grey and black blocks of colour"
+    imagePosition="50% 32%"
+    asideTall
+  >
+    <h1 slot="headline" class="display display-xl">Download<br />Anything.</h1>
+
+    <p slot="subline" class="serif hero-sub">
+      Powered by <span class="serif-accent">yt-dlp.</span>
+    </p>
+
+    <p class="lede">
+      A fast, open-source video downloader for YouTube and 1000+ other sites.
+    </p>
+
+    <DownloadForm />
+
+    <div slot="aside" class="aside-list">
+      <span>YouTube</span>
+      <span>Instagram</span>
+      <span>TikTok</span>
+      <span>Facebook</span>
+      <span>And more.</span>
+    </div>
+  </Hero>
+
+  <DownloadResult />
+
+  <section class="strip" aria-label="Why use this tool">
+    <div class="strip-cell">
+      <p class="counter">
+        02<span class="counter-total">/ 05</span>
+        <span class="counter-rule" aria-hidden="true"></span>
+      </p>
+      <h2 class="display display-md">
+        Simple.<br /><span class="serif serif-accent">Powerful.</span>
+      </h2>
+      <p class="text-muted max-w-[22ch] text-sm leading-relaxed">
+        Built with yt-dlp, designed for you.
+      </p>
+    </div>
+
+    <div class="strip-cell">
+      <Icon name="bolt" class="mb-3 h-7 w-7" />
+      <h3 class="edge-cell-title">Blazing Fast</h3>
+      <p class="text-muted max-w-[22ch] text-sm leading-relaxed">
+        Get your videos in seconds.
+      </p>
+    </div>
+
+    <div class="strip-cell">
+      <Icon name="grid" class="mb-3 h-6 w-6" />
+      <h3 class="edge-cell-title">1000+ Platforms</h3>
+      <p class="text-muted max-w-[22ch] text-sm leading-relaxed">
+        From YouTube to TikTok and beyond.
+      </p>
+    </div>
+
+    <div class="strip-cell">
+      <Icon name="laptop" class="mb-3 h-6 w-6" />
+      <h3 class="edge-cell-title">Multiple Formats</h3>
+      <p class="text-muted max-w-[22ch] text-sm leading-relaxed">
+        MP4, MKV, audio &amp; more options.
+      </p>
+    </div>
+  </section>
+
+  <section class="dark-split" aria-labelledby="easy-title">
+    <div class="dark-left">
+      <SafeImage
+        name="home-headphones-person.jpg"
+        alt="Person wearing over-ear headphones, seen from behind in low light"
+        class="dark-photo"
+        loading="lazy"
+      />
+      <p class="dark-label">Open source.<br />No limits.</p>
+      <span class="dark-bar" aria-hidden="true"></span>
+      <span class="dark-wordmark" aria-hidden="true">yt-dlp</span>
+    </div>
+
+    <div class="dark-right">
+      <p class="counter">
+        03<span class="counter-total">/ 05</span>
+        <span class="counter-rule" aria-hidden="true"></span>
+      </p>
+
+      <h2 id="easy-title" class="display display-lg">
+        As Easy<br />as <span class="serif serif-accent">1 2 3.</span>
+      </h2>
+
+      <ol class="step-list">
+        <li class="step">
+          <span class="step-num" aria-hidden="true">1</span>Paste the video link
+        </li>
+        <li class="step">
+          <span class="step-num" aria-hidden="true">2</span>Click Download
+        </li>
+        <li class="step">
+          <span class="step-num" aria-hidden="true">3</span>Get your file
+        </li>
+      </ol>
+
+      <div class="hair" aria-hidden="true"></div>
+
+      <a id="start-link" class="arrow-link" href="#dl-url">
+        Start Downloading
+        <Icon name="arrow-right" class="h-4 w-4" />
+      </a>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { initDownloadForm } from '../scripts/download';
+
+  initDownloadForm();
+
+  const start = document.getElementById('start-link');
+  const field = document.getElementById('dl-url');
+
+  if (start !== null && field instanceof HTMLInputElement) {
+    start.addEventListener('click', () => {
+      window.setTimeout(() => field.focus(), 280);
+    });
+  }
+</script>

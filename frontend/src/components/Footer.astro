@@ -1,0 +1,29 @@
+---
+import LogoMark from './icons/LogoMark.astro';
+import Icon from './icons/Icon.astro';
+---
+
+<footer class="site-footer">
+  <a class="footer-brand" href="/" aria-label="yt-dlp web, home">
+    <LogoMark class="h-[0.95rem] w-auto" />
+    <span>yt-dlp</span>
+  </a>
+
+  <span class="vrule" aria-hidden="true"></span>
+
+  <p>A simple web interface for yt-dlp</p>
+
+  <div class="footer-right">
+    <p>Open Source <span aria-hidden="true">•</span> Free Forever</p>
+    <span class="vrule" aria-hidden="true"></span>
+    <a
+      class="footer-gh"
+      href="https://github.com/amandeavor/yt-dlp-web"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="View the source on GitHub"
+    >
+      <Icon name="github" class="h-5 w-5" />
+    </a>
+  </div>
+</footer>

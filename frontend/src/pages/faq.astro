@@ -1,0 +1,94 @@
+---
+import Base from '../layouts/Base.astro';
+import Hero from '../components/Hero.astro';
+import Icon from '../components/icons/Icon.astro';
+import { faqCategories, faqItems } from '../data/faq';
+
+const generalCount = faqItems.filter((item) => item.category === 'general').length;
+---
+
+<Base
+  title="FAQ — yt-dlp web"
+  description="Answers to common questions about yt-dlp and this web interface: installation, usage, supported sites, troubleshooting and advanced options."
+>
+  <Hero
+    index="04"
+    total="05"
+    image="faq-headphones.jpg"
+    alt="Black over-ear headphones resting on a surface against grey and red blocks of colour"
+    imagePosition="46% 46%"
+  >
+    <h1 slot="headline" class="display display-xl">FAQ</h1>
+
+    <p slot="subline" class="serif hero-sub">
+      Frequently Asked <span class="serif-accent">Questions.</span>
+    </p>
+
+    <p class="lede">
+      Find quick answers to common questions about yt-dlp.
+    </p>
+  </Hero>
+
+  <div class="faq-body">
+    <div class="faq-side" role="group" aria-label="FAQ categories">
+      {
+        faqCategories.map((category, index) => (
+          <button
+            type="button"
+            class="faq-cat"
+            data-faq-category={category.id}
+            data-faq-label={category.label}
+            aria-pressed={index === 0 ? 'true' : 'false'}
+          >
+            <span>{category.label}</span>
+            <Icon name="arrow-right" class="faq-cat-icon h-4 w-4" />
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="faq-panel">
+      <p id="faq-status" class="eyebrow eyebrow-muted mb-2" role="status" aria-live="polite">
+        {generalCount} questions in General
+      </p>
+
+      <div id="faq-list">
+        {
+          faqItems.map((item, index) => (
+            <div class="faq-item" data-faq-item data-category={item.category}>
+              <h3>
+                <button
+                  type="button"
+                  class="faq-q"
+                  id={`faq-q-${index}`}
+                  aria-expanded="false"
+                  aria-controls={`faq-a-${index}`}
+                >
+                  <span>{item.question}</span>
+                  <span class="faq-sign" aria-hidden="true">
+                    +
+                  </span>
+                </button>
+              </h3>
+              <div
+                class="faq-a"
+                id={`faq-a-${index}`}
+                role="region"
+                aria-labelledby={`faq-q-${index}`}
+                hidden
+              >
+                <p>{item.answer}</p>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { initFaq } from '../scripts/faq-filter';
+
+  initFaq();
+</script>

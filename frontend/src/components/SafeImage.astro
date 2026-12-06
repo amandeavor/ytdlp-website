@@ -1,0 +1,48 @@
+---
+import { Image } from 'astro:assets';
+import { getImage } from '../lib/images';
+
+interface Props {
+  name: string;
+  alt: string;
+  class?: string;
+  loading?: 'eager' | 'lazy';
+  position?: string;
+  width?: number;
+  height?: number;
+}
+
+const {
+  name,
+  alt,
+  class: className,
+  loading = 'lazy',
+  position,
+  width,
+  height,
+} = Astro.props;
+
+const image = getImage(name);
+const style = position ? `object-position: ${position};` : undefined;
+---
+
+{
+  image ? (
+    <Image
+      src={image}
+      alt={alt}
+      class={className}
+      loading={loading}
+      width={width}
+      height={height}
+      style={style}
+    />
+  ) : (
+    <div
+      class={`bg-greyblock ${className ?? ''}`}
+      style={`aspect-ratio: 4 / 3;${style ?? ''}`}
+      role="img"
+      aria-label={alt}
+    />
+  )
+}

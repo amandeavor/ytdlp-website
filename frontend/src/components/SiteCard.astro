@@ -1,0 +1,32 @@
+---
+import BrandIcon from './icons/BrandIcon.astro';
+import Icon from './icons/Icon.astro';
+import type { Site } from '../data/sites';
+
+interface Props {
+  site: Site;
+}
+
+const { site } = Astro.props;
+const search = `${site.name} ${site.description} ${site.category}`.toLowerCase();
+---
+
+<a
+  class="edge-cell"
+  href={site.url}
+  target="_blank"
+  rel="noopener noreferrer"
+  data-site-card
+  data-category={site.category}
+  data-search={search}
+>
+  <div class="flex items-center gap-3">
+    <BrandIcon name={site.icon} class="h-6 w-6 shrink-0" />
+    <span class="edge-cell-title">{site.name}</span>
+  </div>
+
+  <div class="mt-auto flex items-end justify-between gap-3">
+    <span class="text-muted max-w-[15ch] text-sm leading-snug">{site.description}</span>
+    <Icon name="arrow-right" class="h-4 w-4 shrink-0" />
+  </div>
+</a>

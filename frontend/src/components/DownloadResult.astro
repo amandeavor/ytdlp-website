@@ -1,0 +1,32 @@
+---
+---
+
+<section id="dl-result" class="dl-result" aria-labelledby="dl-title" hidden>
+  <div class="dl-result-inner">
+    <div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
+      <img id="dl-thumb" class="dl-thumb" alt="" width="300" height="169" loading="lazy" hidden />
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <p class="eyebrow eyebrow-muted">Ready to download</p>
+        <h2 id="dl-title" class="dl-result-title"></h2>
+        <p id="dl-meta" class="dl-meta"></p>
+      </div>
+    </div>
+
+    <form id="dl-format-form" class="min-w-0">
+      <p class="eyebrow">Choose quality</p>
+      <div
+        id="dl-formats"
+        class="fmt-list"
+        role="radiogroup"
+        aria-label="Download quality"
+      >
+      </div>
+      <div class="dl-actions">
+        <button id="dl-file" class="btn-red" type="submit">
+          Download file <span aria-hidden="true">→</span>
+        </button>
+        <p id="dl-note" class="dl-note" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+  </div>
+</section>
