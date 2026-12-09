@@ -12,12 +12,14 @@ import logging
 import mimetypes
 import os
 import re
+import secrets
 import shutil
 import socket
 import tempfile
 import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, AsyncIterator
 from urllib.parse import quote, urlparse
@@ -28,7 +30,7 @@ BIN_DIR = Path(__file__).resolve().parent / "bin"
 os.environ["PATH"] = f"{BIN_DIR}{os.pathsep}{os.environ.get('PATH', '')}"
 
 import yt_dlp  # noqa: E402
-from fastapi import FastAPI, HTTPException, Query, Request  # noqa: E402
+from fastapi import FastAPI, HTTPException, Request  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
@@ -47,7 +49,24 @@ DOWNLOAD_TIMEOUT_SECONDS = 600
 INFO_CACHE_TTL_SECONDS = 15 * 60
 INFO_CACHE_MAX_ENTRIES = 100
 STALE_TEMP_SECONDS = 30 * 60
+# A ticket is normally used within seconds of being issued. Keeping the window
+# short and the count small bounds how much of /tmp finished files can occupy.
+PREPARED_TTL_SECONDS = 5 * 60
+MAX_PREPARED_FILES = 2
 BEST_FORMAT_ID = "best[height<=1080]/bestvideo[height<=1080]+bestaudio/best"
+
+def _env_int(name: str, default: int, low: int, high: int) -> int:
+    try:
+        value = int(os.environ.get(name, ""))
+    except ValueError:
+        return default
+    return max(low, min(high, value))
+
+
+# yt-dlp fetches fragmented (DASH/HLS) streams one fragment at a time by default,
+# which is the main reason a large download is slow. A handful of parallel
+# fragments is a big speed-up and still fits a 512 MB instance.
+CONCURRENT_FRAGMENTS = _env_int("YTDLP_CONCURRENT_FRAGMENTS", 4, 1, 8)
 
 FORMAT_ID_RE = re.compile(r"^[A-Za-z0-9_+./\[\]<>=,-]+$")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -239,6 +258,17 @@ def _human_size(bytes_value: float) -> str:
     return f"{megabytes:.1f} MB"
 
 
+def _cookies_file() -> str | None:
+    """Write YTDLP_COOKIES_TXT env var to a temp file for yt-dlp if provided."""
+    raw = os.environ.get("YTDLP_COOKIES_TXT", "").strip()
+    if not raw:
+        return None
+    cookie_path = Path(tempfile.gettempdir()) / "ytdlp_cookies.txt"
+    if not cookie_path.exists() or cookie_path.read_text(encoding="utf-8") != raw:
+        cookie_path.write_text(raw, encoding="utf-8")
+    return str(cookie_path)
+
+
 def _extract_info(url: str) -> dict[str, Any]:
     options: dict[str, Any] = {
         "quiet": True,
@@ -249,6 +279,8 @@ def _extract_info(url: str) -> dict[str, Any]:
         "extract_flat": False,
         "noprogress": True,
     }
+    if cookiefile := _cookies_file():
+        options["cookiefile"] = cookiefile
 
     try:
         with yt_dlp.YoutubeDL(options) as ydl:
@@ -394,7 +426,8 @@ def _run_download(url: str, format_id: str, tmp_dir: str) -> tuple[Path, str]:
         "noprogress": True,
         "restrictfilenames": True,
         "socket_timeout": 15,
-        "concurrent_fragment_downloads": 1,
+        "concurrent_fragment_downloads": CONCURRENT_FRAGMENTS,
+        "cachedir": str(Path(tempfile.gettempdir()) / "ytdlp-web-cache"),
         "retries": 3,
     }
 
@@ -402,6 +435,8 @@ def _run_download(url: str, format_id: str, tmp_dir: str) -> tuple[Path, str]:
     # yt-dlp discover ffmpeg on PATH (useful for local development).
     if (BIN_DIR / "ffmpeg").exists():
         options["ffmpeg_location"] = str(BIN_DIR)
+    if cookiefile := _cookies_file():
+        options["cookiefile"] = cookiefile
 
     try:
         with yt_dlp.YoutubeDL(options) as ydl:
@@ -448,9 +483,11 @@ def _content_disposition(filename: str) -> str:
     return f"attachment; filename=\"{fallback}\"; filename*=utf-8''{encoded}"
 
 
-def _cleanup_stale_tempdirs() -> None:
+def _cleanup_stale_tempdirs(max_age: float, keep: set[str] | None = None) -> None:
+    """Remove leftover download dirs, never the one a live ticket points at."""
     root = Path(tempfile.gettempdir())
-    cutoff = time.time() - STALE_TEMP_SECONDS
+    cutoff = time.time() - max_age
+    protected = keep or set()
 
     try:
         candidates = list(root.glob("ytdlp_*"))
@@ -458,6 +495,8 @@ def _cleanup_stale_tempdirs() -> None:
         return
 
     for candidate in candidates:
+        if str(candidate) in protected:
+            continue
         try:
             if candidate.is_dir() and candidate.stat().st_mtime < cutoff:
                 shutil.rmtree(candidate, ignore_errors=True)
@@ -466,9 +505,53 @@ def _cleanup_stale_tempdirs() -> None:
             continue
 
 
-async def _finish_download(tmp_dir: str) -> None:
-    await asyncio.to_thread(shutil.rmtree, tmp_dir, True)
-    DOWNLOAD_SEMAPHORE.release()
+@dataclass(frozen=True)
+class PreparedFile:
+    """A finished file waiting for the browser to stream it to disk."""
+
+    path: Path
+    tmp_dir: str
+    filename: str
+    media_type: str
+    created_at: float
+
+
+PREPARED_FILES: dict[str, PreparedFile] = {}
+
+
+def _drop_prepared(ticket_id: str) -> None:
+    entry = PREPARED_FILES.pop(ticket_id, None)
+    if entry is not None:
+        shutil.rmtree(entry.tmp_dir, ignore_errors=True)
+
+
+def _purge_prepared() -> None:
+    cutoff = time.monotonic() - PREPARED_TTL_SECONDS
+    for ticket_id in [tid for tid, entry in PREPARED_FILES.items() if entry.created_at < cutoff]:
+        _drop_prepared(ticket_id)
+
+    # A dir can outlive its registry entry when a client disconnects before the
+    # cleanup task runs, so sweep the temp root as well.
+    _cleanup_stale_tempdirs(
+        PREPARED_TTL_SECONDS,
+        {entry.tmp_dir for entry in PREPARED_FILES.values()},
+    )
+
+
+def _stash_prepared(tmp_dir: str, path: Path, filename: str, media_type: str) -> str:
+    _purge_prepared()
+    while len(PREPARED_FILES) >= MAX_PREPARED_FILES:
+        _drop_prepared(next(iter(PREPARED_FILES)))
+
+    ticket_id = secrets.token_urlsafe(16)
+    PREPARED_FILES[ticket_id] = PreparedFile(
+        path=path,
+        tmp_dir=tmp_dir,
+        filename=filename,
+        media_type=media_type,
+        created_at=time.monotonic(),
+    )
+    return ticket_id
 
 
 # --------------------------------------------------------------------------- #
@@ -476,9 +559,11 @@ async def _finish_download(tmp_dir: str) -> None:
 # --------------------------------------------------------------------------- #
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    await asyncio.to_thread(_cleanup_stale_tempdirs)
+    await asyncio.to_thread(_cleanup_stale_tempdirs, STALE_TEMP_SECONDS)
     yield
     _purge_cache()
+    for ticket_id in list(PREPARED_FILES):
+        _drop_prepared(ticket_id)
 
 
 ENABLE_DOCS = os.environ.get("ENABLE_DOCS") == "1"
@@ -503,13 +588,17 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
-    expose_headers=["Content-Disposition"],
     allow_credentials=False,
 )
 
 
 class InfoRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
+
+
+class DownloadRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+    format_id: str = Field(min_length=1, max_length=200)
 
 
 @app.exception_handler(RequestValidationError)
@@ -571,32 +660,37 @@ async def api_info(payload: InfoRequest) -> dict[str, Any]:
     return result
 
 
-@app.get("/api/download")
-async def api_download(
-    url: str = Query(min_length=1, max_length=2048),
-    format_id: str = Query(min_length=1, max_length=200),
-) -> FileResponse:
-    if DOWNLOAD_SEMAPHORE.locked():
+@app.post("/api/download")
+async def api_prepare_download(payload: DownloadRequest) -> dict[str, Any]:
+    """Fetch a file on the server and return a single-use ticket for it.
+
+    Keeping this apart from the byte transfer is what stops a large download
+    from having to fit in the page's memory: the frontend only ever reads this
+    small JSON answer, then hands the ticket URL to its own downloader, which
+    streams straight to disk. Failures also stay normal API errors instead of
+    ending up as a broken page.
+    """
+    try:
+        await asyncio.wait_for(DOWNLOAD_SEMAPHORE.acquire(), timeout=2)
+    except asyncio.TimeoutError:
         raise HTTPException(
             status_code=503,
             detail="The server is busy with another download. Please try again in a minute.",
             headers={"Retry-After": "30"},
-        )
-
-    await DOWNLOAD_SEMAPHORE.acquire()
+        ) from None
 
     tmp_dir: str | None = None
-    handed_off = False
+    stashed = False
 
     try:
-        checked_url = await asyncio.to_thread(_validate_url, url)
-        _validate_format_id(format_id)
+        checked_url = await asyncio.to_thread(_validate_url, payload.url)
+        _validate_format_id(payload.format_id)
 
         tmp_dir = tempfile.mkdtemp(prefix="ytdlp_")
 
         try:
             path, title = await asyncio.wait_for(
-                asyncio.to_thread(_run_download, checked_url, format_id, tmp_dir),
+                asyncio.to_thread(_run_download, checked_url, payload.format_id, tmp_dir),
                 timeout=DOWNLOAD_TIMEOUT_SECONDS,
             )
         except asyncio.TimeoutError:
@@ -605,22 +699,19 @@ async def api_download(
                 detail="That download took too long. Try a smaller format or another video.",
             ) from None
 
-        if path.stat().st_size > MAX_FILESIZE:
+        size = path.stat().st_size
+        if size > MAX_FILESIZE:
             raise HTTPException(
                 status_code=413,
                 detail="This file is larger than the 250 MB limit.",
             )
 
         filename = _safe_filename(title, path.suffix)
-        response = FileResponse(
-            path,
-            media_type=_media_type(path),
-            headers={"Content-Disposition": _content_disposition(filename)},
-            background=BackgroundTask(_finish_download, tmp_dir),
-        )
-        handed_off = True
-        logger.info("Serving download %s (%s bytes)", path.name, path.stat().st_size)
-        return response
+        ticket_id = _stash_prepared(tmp_dir, path, filename, _media_type(path))
+        stashed = True
+
+        logger.info("Prepared %s (%s bytes) for ticket %s", path.name, size, ticket_id)
+        return {"id": ticket_id, "filename": filename, "size": size}
 
     except HTTPException:
         raise
@@ -631,10 +722,29 @@ async def api_download(
             detail="The download failed. Please try again.",
         ) from None
     finally:
-        if not handed_off:
-            if tmp_dir is not None:
-                shutil.rmtree(tmp_dir, ignore_errors=True)
-            DOWNLOAD_SEMAPHORE.release()
+        if not stashed and tmp_dir is not None:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        # The slot only guards the yt-dlp work, never the byte transfer, so a
+        # client that walks away can no longer keep the server busy.
+        DOWNLOAD_SEMAPHORE.release()
+
+
+@app.get("/api/download/{ticket_id}")
+async def api_download_file(ticket_id: str) -> FileResponse:
+    """Stream a prepared file to the browser once, then delete it."""
+    entry = PREPARED_FILES.pop(ticket_id, None) if len(ticket_id) <= 64 else None
+    if entry is None:
+        raise HTTPException(
+            status_code=404,
+            detail="That download has expired. Please start it again.",
+        )
+
+    return FileResponse(
+        entry.path,
+        media_type=entry.media_type,
+        headers={"Content-Disposition": _content_disposition(entry.filename)},
+        background=BackgroundTask(shutil.rmtree, entry.tmp_dir, True),
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover
