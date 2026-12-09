@@ -1,17 +1,19 @@
 import {
   ApiError,
-  buildDownloadUrl,
   fetchInfo,
+  formatBytes,
   formatDuration,
   isConfigured,
+  prepareDownload,
   prewarm,
+  saveDownload,
   type FormatOption,
   type InfoResponse,
 } from '../lib/api';
 
 const COLD_START_DELAY_MS = 4000;
 const INFO_TIMEOUT_MS = 90_000;
-const PREPARE_RESET_MS = 8000;
+const PREPARE_TIMEOUT_MS = 620_000;
 
 const REQUIRED_IDS = [
   'dl-form',
@@ -72,7 +74,7 @@ export function initDownloadForm(): void {
   let selected: FormatOption | null = null;
   let prewarmed = false;
   let controller: AbortController | null = null;
-  let prepareTimer: number | null = null;
+  let downloading = false;
 
   const warm = (): void => {
     if (prewarmed) return;
@@ -169,8 +171,8 @@ export function initDownloadForm(): void {
     const options = next.formats.slice(0, 40);
 
     for (const option of options) {
-      const label = document.createElement('label');
-      label.className = 'fmt';
+      const row = document.createElement('label');
+      row.className = 'fmt';
 
       const radio = document.createElement('input');
       radio.type = 'radio';
@@ -180,11 +182,28 @@ export function initDownloadForm(): void {
         selected = option;
       });
 
-      const text = document.createElement('span');
-      text.textContent = option.label;
+      const [head, ...rest] = option.label.split(' · ');
+      const size = rest.length > 0 && rest[rest.length - 1]?.startsWith('~') ? rest.pop() : null;
 
-      label.append(radio, text);
-      formatsEl.append(label);
+      const name = document.createElement('span');
+      name.className = 'fmt-name';
+      name.textContent = head ?? option.label;
+
+      row.append(radio, name);
+
+      if (rest.length > 0) {
+        const meta = document.createElement('span');
+        meta.className = 'fmt-meta';
+        meta.textContent = rest.join(' · ');
+        row.append(meta);
+      }
+
+      const sizeEl = document.createElement('span');
+      sizeEl.className = 'fmt-size';
+      sizeEl.textContent = size ?? '';
+      row.append(sizeEl);
+
+      formatsEl.append(row);
     }
 
     const preferred = options.find((option) => option.has_video && option.has_audio) ?? options[0];
@@ -249,20 +268,43 @@ export function initDownloadForm(): void {
     void run();
   });
 
+  async function startDownload(): Promise<void> {
+    if (selected === null || sourceUrl.length === 0 || downloading) return;
+
+    const option = selected;
+    downloading = true;
+    fileButton.disabled = true;
+    note.textContent = 'Preparing your file on the server… this can take a moment.';
+
+    const request = new AbortController();
+    const timeout = window.setTimeout(() => request.abort(), PREPARE_TIMEOUT_MS);
+
+    try {
+      const prepared = await prepareDownload(sourceUrl, option, request.signal);
+      saveDownload(prepared);
+
+      const size = formatBytes(prepared.size);
+      note.textContent = size
+        ? `${size} sent to your downloads — check your browser’s download list.`
+        : 'Your download has started — check your browser’s download list.';
+    } catch (error) {
+      note.textContent = '';
+      const message =
+        error instanceof ApiError ? error.message : 'The download failed. Please try again.';
+      showMessage(message, 'error', () => {
+        void startDownload();
+      });
+    } finally {
+      window.clearTimeout(timeout);
+      downloading = false;
+      fileButton.disabled = false;
+    }
+  }
+
   formatForm.addEventListener('submit', (event) => {
     event.preventDefault();
     if (info === null || selected === null || sourceUrl.length === 0) return;
-
-    const downloadUrl = buildDownloadUrl(sourceUrl, selected);
-    note.textContent = 'Preparing your file… the server is merging it, this can take a moment.';
-
-    fileButton.disabled = true;
-    window.location.assign(downloadUrl);
-
-    if (prepareTimer !== null) window.clearTimeout(prepareTimer);
-    prepareTimer = window.setTimeout(() => {
-      fileButton.disabled = false;
-    }, PREPARE_RESET_MS);
+    void startDownload();
   });
 
   if (!isConfigured()) {

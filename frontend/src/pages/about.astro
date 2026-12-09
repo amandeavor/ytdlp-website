@@ -28,7 +28,7 @@ const values = [
 ---
 
 <Base
-  title="About — yt-dlp web"
+  title="About — ClipVault"
   description="yt-dlp is a feature-rich command-line program to download videos from YouTube and thousands of other sites. This site is a free, open-source web interface for it."
 >
   <Hero
@@ -68,9 +68,9 @@ const values = [
     {
       values.map((value) => (
         <div class="mission-cell">
-          <Icon name={value.icon} class="mb-4 h-7 w-7" />
-          <h3 class="edge-cell-title">{value.title}</h3>
-          <p class="text-muted max-w-[22ch] text-sm leading-relaxed">{value.body}</p>
+          <Icon name={value.icon} class="mb-4 h-9 w-9" />
+          <h3 class="edge-cell-title value-title">{value.title}</h3>
+          <p class="text-muted max-w-[24ch] text-[0.9375rem] leading-relaxed">{value.body}</p>
         </div>
       ))
     }

@@ -123,10 +123,79 @@ export function resolveFormatId(option: FormatOption): string {
   return option.format_id;
 }
 
-/** Build the streaming download URL so the browser saves the file to disk. */
-export function buildDownloadUrl(sourceUrl: string, option: FormatOption): string {
-  const params = new URLSearchParams({ url: sourceUrl, format_id: resolveFormatId(option) });
-  return `${API_BASE}/api/download?${params.toString()}`;
+export interface PreparedDownload {
+  /** Single-use URL the browser can stream straight to disk. */
+  url: string;
+  filename: string;
+  size: number | null;
+}
+
+/**
+ * Ask the backend to fetch the file and hold it behind a single-use ticket.
+ *
+ * The bytes never pass through this page: only this small JSON answer does.
+ * Handing the ticket to the browser's own downloader means a 250 MB file
+ * streams to disk instead of being buffered in JavaScript memory, which is
+ * what used to break downloads on a phone.
+ */
+export async function prepareDownload(
+  sourceUrl: string,
+  option: FormatOption,
+  signal: AbortSignal,
+): Promise<PreparedDownload> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE}/api/download`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: sourceUrl, format_id: resolveFormatId(option) }),
+      signal,
+      mode: 'cors',
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new ApiError('The download took too long. Please try again.', 0);
+    }
+    throw new ApiError("Couldn't reach the server. Try again.", 0);
+  }
+
+  if (!response.ok) {
+    let detail = '';
+    try {
+      const parsed: unknown = await response.json();
+      detail = detailFrom(parsed);
+    } catch {
+      detail = '';
+    }
+    throw new ApiError(messageForStatus(response.status, detail), response.status);
+  }
+
+  const data = (await response.json()) as { id?: unknown; filename?: unknown; size?: unknown };
+
+  if (typeof data.id !== 'string' || data.id.length === 0) {
+    throw new ApiError('The server sent an unexpected response. Please try again.', response.status);
+  }
+
+  return {
+    url: `${API_BASE}/api/download/${encodeURIComponent(data.id)}`,
+    filename:
+      typeof data.filename === 'string' && data.filename.length > 0
+        ? data.filename
+        : `video.${option.ext ?? 'mp4'}`,
+    size: typeof data.size === 'number' && data.size > 0 ? data.size : null,
+  };
+}
+
+/** Hand a prepared ticket to the browser so it streams the file to disk. */
+export function saveDownload(prepared: PreparedDownload): void {
+  const link = document.createElement('a');
+  link.href = prepared.url;
+  link.download = prepared.filename;
+  link.rel = 'noopener';
+  document.body.append(link);
+  link.click();
+  link.remove();
 }
 
 export function formatBytes(bytes: number | null | undefined): string {
